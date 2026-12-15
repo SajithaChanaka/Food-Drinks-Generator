@@ -2,32 +2,56 @@
 
 import { useEffect, useState } from 'react';
 import { RecipePayload } from '@/types/recipe';
+import { Plus, Eye, Trash2 } from 'lucide-react';
 
 interface SidebarHistoryProps {
   onSelectRecipe: (recipe: RecipePayload) => void;
   selectedTitle?: string;
+  onNewChat: () => void;
 }
 
-export default function SidebarHistory({ onSelectRecipe, selectedTitle }: SidebarHistoryProps) {
+export default function SidebarHistory({ onSelectRecipe, selectedTitle, onNewChat }: SidebarHistoryProps) {
   const [history, setHistory] = useState<RecipePayload[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const fetchHistory = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch('/api/history');
+      if (!res.ok) throw new Error('Failed to load history');
+      const data = await res.json();
+      setHistory(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unknown error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchHistory = async () => {
-      try {
-        const res = await fetch('/api/history');
-        if (!res.ok) throw new Error('Failed to load history');
-        const data = await res.json();
-        setHistory(data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unknown error');
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchHistory();
   }, []);
+
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    if (!confirm('Are you sure you want to delete this recipe?')) return;
+    
+    try {
+      const res = await fetch(`/api/recipe/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Failed to delete recipe');
+      setHistory((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to delete recipe');
+    }
+  };
+
+  const handleView = (e: React.MouseEvent, item: RecipePayload) => {
+    e.stopPropagation();
+    onSelectRecipe(item);
+  };
 
   return (
     <aside className="flex h-screen w-72 flex-col border-r border-border bg-card/50 backdrop-blur-sm md:fixed md:left-0 md:top-0 md:z-40">
@@ -36,6 +60,16 @@ export default function SidebarHistory({ onSelectRecipe, selectedTitle }: Sideba
         <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
           {history.length}
         </span>
+      </div>
+
+      <div className="border-b border-border p-3">
+        <button
+          onClick={onNewChat}
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-all hover:bg-primary/90"
+        >
+          <Plus className="h-4 w-4" />
+          New Chat
+        </button>
       </div>
 
       {error && (
@@ -55,20 +89,40 @@ export default function SidebarHistory({ onSelectRecipe, selectedTitle }: Sideba
       ) : (
         <nav className="custom-scrollbar flex-1 space-y-1 overflow-y-auto p-3">
           {history.map((item) => (
-            <button
+            <div
               key={item.id}
-              onClick={() => onSelectRecipe(item)}
               className={`
-                group flex w-full flex-col gap-1 rounded-lg px-4 py-3 text-left transition-all duration-200
+                group relative flex flex-col gap-1 rounded-lg px-4 py-3 transition-all duration-200
                 hover:bg-accent hover:shadow-sm
                 ${selectedTitle === item.title ? 'bg-primary/10 text-primary shadow-sm ring-1 ring-primary/20' : 'text-foreground'}
               `}
             >
-              <span className="truncate text-sm font-medium leading-snug">{item.title}</span>
-              <span className="text-xs text-muted-foreground">
-                {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ''}
-              </span>
-            </button>
+              <button
+                onClick={() => onSelectRecipe(item)}
+                className="w-full text-left"
+              >
+                <span className="truncate text-sm font-medium leading-snug block pr-16">{item.title}</span>
+                <span className="text-xs text-muted-foreground">
+                  {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ''}
+                </span>
+              </button>
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                <button
+                  onClick={(e) => handleView(e, item)}
+                  className="rounded-md p-1.5 hover:bg-background"
+                  title="View recipe"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  onClick={(e) => handleDelete(e, item.id)}
+                  className="rounded-md p-1.5 text-destructive hover:bg-destructive/10"
+                  title="Delete recipe"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
           ))}
         </nav>
       )}

@@ -1,26 +1,26 @@
-if (!process.env.PEXELS_API_KEY) {
-  throw new Error('PEXELS_API_KEY is not defined in environment variables');
+if (!process.env.PIXABAY_API_KEY) {
+  throw new Error('PIXABAY_API_KEY is not defined in environment variables');
 }
 
-const PEXELS_BASE = 'https://api.pexels.com/v1';
+const PIXABAY_BASE = 'https://pixabay.com/api/';
 
 export async function fetchFoodImage(recipeTitle: string): Promise<string> {
-  const res = await fetch(`${PEXELS_BASE}/search?query=${encodeURIComponent(recipeTitle)} food&per_page=1&orientation=landscape`, {
-    headers: {
-      Authorization: process.env.PEXELS_API_KEY,
-    },
-    next: { revalidate: 3600 },
-  });
+  const res = await fetch(
+    `${PIXABAY_BASE}?key=${process.env.PIXABAY_API_KEY}&q=${encodeURIComponent(recipeTitle + ' food')}&image_type=photo&orientation=horizontal&per_page=3&safesearch=true`,
+    {
+      next: { revalidate: 3600 },
+    }
+  );
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Pexels API error ${res.status}: ${errText}`);
+    throw new Error(`Pixabay API error ${res.status}: ${errText}`);
   }
 
   const data = await res.json();
-  if (!data.photos || data.photos.length === 0) {
-    throw new Error('No photos found from Pexels');
+  if (!data.hits || data.hits.length === 0) {
+    throw new Error('No photos found from Pixabay');
   }
 
-  return data.photos[0].src.large;
+  return data.hits[0].webformatURL;
 }
